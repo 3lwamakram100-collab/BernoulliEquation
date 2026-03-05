@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>FlowChain — Bernoulli's Equation dApp</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;900&family=Exo+2:wght@300;400;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════════ TOKENS */
+:root{
+  --deep:    #020c18;
+  --navy:    #051525;
+  --ocean:   #072035;
+  --panel:   #061a2e;
+  --teal:    #00c8d4;
+  --aqua:    #00eaff;
+  --foam:    #7ff4ff;
+  --gold:    #f0c040;
+  --coral:   #ff6b6b;
+  --mist:    #a8d8e8;
+  --dim:     #0e2a3f;
+  --text:    #cce8f4;
+  --font-hd: 'Cinzel',      serif;
+  --font-ui: 'Exo 2',       sans-serif;
+  --font-mn: 'JetBrains Mono', monospace;
+  --radius:  6px;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--deep);
+  color:var(--text);
+  font-family:var(--font-ui);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ═══ WAVE BG */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 20%, rgba(0,200,212,.08) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 80%, rgba(0,100,180,.10) 0%, transparent 60%),
+    linear-gradient(180deg,#020c18 0%,#041220 40%,#020c18 100%);
+  pointer-events:none;z-index:0;
+}
+
+/* ═══ FLOWING PARTICLES */
+.particles{
+  position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;
+}
+.particle{
+  position:absolute;
+  width:2px;height:2px;
+  background:var(--teal);
+  border-radius:50%;
+  opacity:0;
+  animation:flow linear infinite;
+}
+@keyframes flow{
+  0%  {opacity:0;transform:translateY(100vh) translateX(0)}
+  10% {opacity:.6}
+  90% {opacity:.3}
+  100%{opacity:0;transform:translateY(-10px) translateX(40px)}
+}
+
+#app{position:relative;z-index:2;max-width:1140px;margin:0 auto;padding:0 20px 80px}
+
+/* ═══════════════════════════════════════════════════════════ HEADER */
+header{
+  text-align:center;
+  padding:56px 0 32px;
+  position:relative;
+}
+.logo-tag{
+  font-family:var(--font-mn);
+  font-size:.68rem;letter-spacing:5px;
+  color:var(--teal);opacity:.65;
+  margin-bottom:14px;
+}
+h1{
+  font-family:var(--font-hd);
+  font-size:clamp(2.2rem,6vw,4rem);
+  font-weight:900;letter-spacing:6px;
+  background:linear-gradient(135deg, var(--aqua) 0%, var(--teal) 45%, var(--gold) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  animation:shimmer 4s ease infinite;
+}
+@keyframes shimmer{
+  0%,100%{filter:brightness(1)}
+  50%    {filter:brightness(1.3)}
+}
+.tagline{
+  margin-top:10px;
+  font-family:var(--font-mn);font-size:.8rem;
+  color:#4a8ea8;letter-spacing:2px;
+}
+
+/* formula display */
+.hero-formula{
+  display:inline-block;
+  margin-top:22px;
+  background:rgba(0,200,212,.07);
+  border:1px solid rgba(0,200,212,.2);
+  border-radius:var(--radius);
+  padding:14px 30px;
+  font-family:var(--font-mn);
+  font-size:clamp(.8rem,2.5vw,1.1rem);
+  color:var(--foam);
+  letter-spacing:1px;
+}
+.hero-formula span{color:var(--gold)}
+
+/* owner badge */
+.owner-strip{
+  display:flex;flex-wrap:wrap;justify-content:center;
+  gap:20px;margin-top:26px;
+  font-family:var(--font-mn);font-size:.7rem;color:#3a7090;
+}
+.owner-strip b{color:var(--teal)}
+
+/* ═══════════════════════════════════════════════════════════ WALLET BAR */
+.wallet-bar{
+  display:flex;flex-wrap:wrap;justify-content:center;
+  gap:10px;margin:28px 0 36px;
+}
+.btn{
+  font-family:var(--font-hd);font-size:.68rem;
+  letter-spacing:2px;font-weight:600;
+  padding:11px 26px;border-radius:var(--radius);
+  border:1px solid;cursor:pointer;
+  background:transparent;transition:all .22s;
+}
+.btn-teal {border-color:var(--teal); color:var(--teal);}
+.btn-teal:hover {background:rgba(0,200,212,.12);box-shadow:0 0 22px rgba(0,200,212,.35);}
+.btn-gold {border-color:var(--gold); color:var(--gold);}
+.btn-gold:hover {background:rgba(240,192,64,.1);box-shadow:0 0 22px rgba(240,192,64,.3);}
+.btn-foam {border-color:var(--foam); color:var(--foam);}
+.btn-foam:hover {background:rgba(127,244,255,.1);box-shadow:0 0 22px rgba(127,244,255,.3);}
+.btn:disabled{opacity:.3;cursor:not-allowed;}
+
+#wallet-status{
+  font-family:var(--font-mn);font-size:.75rem;
+  color:#3a6070;
+  border:1px solid #0e2a3f;border-radius:var(--radius);
+  padding:11px 20px;min-width:260px;text-align:center;
+  transition:all .3s;
+}
+#wallet-status.connected{color:var(--teal);border-color:rgba(0,200,212,.3);}
+
+/* ═══════════════════════════════════════════════════════════ SIG BANNER */
+.sig-banner{
+  background:linear-gradient(90deg,rgba(0,200,212,.04),rgba(0,234,255,.06));
+  border:1px solid rgba(0,200,212,.18);
+  border-radius:var(--radius);
+  padding:14px 22px;
+  margin-bottom:36px;
+  font-family:var(--font-mn);font-size:.72rem;
+  display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;
+}
+.sb-item .lbl{color:var(--gold);margin-right:6px;}
+.sb-item .val{color:var(--text);}
+.sb-item a{color:var(--aqua);text-decoration:none;}
+.sb-item a:hover{text-decoration:underline;}
+
+/* ═══════════════════════════════════════════════════════════ STATS ROW */
+.stats-row{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:14px;margin-bottom:36px;
+}
+.stat-chip{
+  background:var(--panel);
+  border:1px solid var(--dim);
+  border-radius:var(--radius);
+  padding:16px 18px;text-align:center;
+  position:relative;overflow:hidden;
+}
+.stat-chip::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--teal),var(--aqua));
+}
+.stat-val{font-family:var(--font-hd);font-size:1.6rem;color:var(--aqua);}
+.stat-lbl{font-family:var(--font-mn);font-size:.62rem;color:#3a7090;letter-spacing:2px;margin-top:4px;}
+
+/* ═══════════════════════════════════════════════════════════ TABS */
+.tabs{
+  display:flex;flex-wrap:wrap;gap:4px;
+  margin-bottom:24px;
+  border-bottom:1px solid var(--dim);
+  padding-bottom:0;
+}
+.tab{
+  font-family:var(--font-hd);font-size:.62rem;
+  letter-spacing:1.5px;padding:9px 16px;
+  border-radius:var(--radius) var(--radius) 0 0;
+  border:1px solid transparent;border-bottom:none;
+  cursor:pointer;background:transparent;
+  color:#3a7090;transition:all .2s;
+}
+.tab:hover{color:var(--teal);}
+.tab.active{
+  border-color:var(--dim);border-bottom-color:var(--panel);
+  background:var(--panel);color:var(--aqua);
+}
+
+/* ═══════════════════════════════════════════════════════════ PANELS */
+.panel{display:none;}
+.panel.active{display:block;animation:rise .3s ease;}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ═══════════════════════════════════════════════════════════ CARDS */
+.card{
+  background:var(--panel);
+  border:1px solid var(--dim);
+  border-radius:var(--radius);
+  padding:26px 28px;
+  position:relative;overflow:hidden;
+}
+.card-stripe{
+  position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--teal),var(--gold),var(--aqua));
+}
+.card-title{
+  font-family:var(--font-hd);font-size:.95rem;
+  color:var(--aqua);letter-spacing:2px;margin-bottom:4px;
+}
+.card-formula{
+  font-family:var(--font-mn);font-size:.8rem;
+  color:var(--gold);margin-bottom:20px;opacity:.85;
+}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:22px;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:22px;}
+@media(max-width:720px){.grid-2,.grid-3{grid-template-columns:1fr;}}
+
+/* ═══════════════════════════════════════════════════════════ FIELDS */
+.field-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:18px;}
+.field{display:flex;flex-direction:column;gap:5px;}
+label{font-family:var(--font-mn);font-size:.68rem;color:#3a7090;letter-spacing:1px;}
+input[type=number],input[type=text],select,textarea{
+  background:#040f1c;
+  border:1px solid #0e2535;border-radius:4px;
+  color:var(--text);
+  font-family:var(--font-mn);font-size:.88rem;
+  padding:9px 13px;outline:none;
+  transition:border-color .2s;width:100%;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--teal);}
+select option{background:#040f1c;}
+textarea{resize:vertical;min-height:70px;}
+
+/* ═══════════════════════════════════════════════════════════ RESULTS */
+.result-box{
+  background:#020a12;
+  border:1px solid rgba(0,200,212,.2);
+  border-radius:4px;padding:16px 20px;
+  margin-top:16px;display:none;
+}
+.result-box.show{display:block;animation:rise .3s;}
+.r-label{font-family:var(--font-mn);font-size:.66rem;color:#3a7090;letter-spacing:2px;margin-bottom:5px;}
+.r-value{font-family:var(--font-hd);font-size:1.9rem;color:var(--teal);}
+.r-unit {color:var(--gold);font-size:1rem;margin-left:6px;}
+.r-sub  {font-family:var(--font-mn);font-size:.72rem;color:#3a7090;margin-top:6px;}
+
+/* TX link */
+.tx-link{
+  display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--font-mn);font-size:.7rem;
+  color:var(--teal);text-decoration:none;
+  margin-top:10px;padding:6px 12px;
+  border:1px solid rgba(0,200,212,.25);border-radius:4px;
+  transition:all .2s;
+}
+.tx-link:hover{background:rgba(0,200,212,.1);}
+
+/* ═══════════════════════════════════════════════════════════ LOG */
+#log{
+  font-family:var(--font-mn);font-size:.74rem;color:#2a5060;
+  background:#020a12;border:1px solid #0a1e2c;border-radius:4px;
+  padding:12px 16px;max-height:140px;overflow-y:auto;
+  margin-top:22px;line-height:1.8;
+}
+.log-ok  {color:#00c87a;}
+.log-err {color:var(--coral);}
+.log-info{color:var(--teal);}
+.log-tx  {color:var(--gold);}
+
+/* ═══════════════════════════════════════════════════════════ HISTORY */
+.hist-wrap{overflow-x:auto;}
+.hist-table{width:100%;border-collapse:collapse;font-family:var(--font-mn);font-size:.74rem;}
+.hist-table th{
+  color:var(--teal);border-bottom:1px solid var(--dim);
+  padding:8px 12px;text-align:left;
+  font-family:var(--font-hd);font-size:.6rem;letter-spacing:2px;
+}
+.hist-table td{padding:9px 12px;border-bottom:1px solid #0a1520;color:var(--text);}
+.hist-table tr:hover td{background:rgba(0,200,212,.03);}
+.hist-table .tx-cell a{color:var(--aqua);font-size:.65rem;}
+
+/* ═══════════════════════════════════════════════════════════ FLUID DIAGRAM */
+.diagram{
+  width:100%;padding:20px 0;display:flex;
+  align-items:center;justify-content:center;
+  gap:0;overflow:hidden;
+}
+svg.pipe{width:100%;max-width:600px;height:140px;}
+
+/* ═══════════════════════════════════════════════════════════ SEPARATOR */
+hr.sep{border:none;border-top:1px solid var(--dim);margin:26px 0;}
+</style>
+</head>
+<body>
+
+<!-- FLOATING PARTICLES -->
+<div class="particles" id="particles"></div>
+
+<div id="app">
+
+<!-- ═══════════════════════════════════════════════════════════ HEADER -->
+<header>
+  <div class="logo-tag">〜 FLUID DYNAMICS · BLOCKCHAIN · BASE NETWORK 〜</div>
+  <h1>FLOWCHAIN</h1>
+  <p class="tagline">Bernoulli's Equation · On-Chain Calculator · Every Calculation Logged</p>
+
+  <div class="hero-formula">
+    <span>P₁</span> + ½ρv₁² + ρgh₁  <span>=</span>  <span>P₂</span> + ½ρv₂² + ρgh₂
+  </div>
+
+  <div class="owner-strip">
+    <span>⬡ OWNER: <b>0x9BbE3f747011fEe98DD86DF9eea9DD92FFA89Bac</b></span>
+    <span>〜 NETWORK: <b>BASE MAINNET</b></span>
+    <span>🔗 <b><a href="https://bernoullidapp.on-fleek.app" style="color:var(--teal);text-decoration:none">bernoullidapp.on-fleek.app</a></b></span>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════════ WALLET -->
+<div class="wallet-bar">
+  <button class="btn btn-teal" id="btn-connect">⬡ CONNECT WALLET</button>
+  <button class="btn btn-gold" id="btn-sign"    disabled>✎ SIGN OWNERSHIP</button>
+  <button class="btn btn-foam" id="btn-base"    disabled>⇄ SWITCH TO BASE</button>
+  <div   id="wallet-status">◌ Not connected</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ SIG BANNER -->
+<div class="sig-banner">
+  <div class="sb-item"><span class="lbl">✦ SIGNED MSG:</span><span class="val">"hello , this is me the owner"</span></div>
+  <div class="sb-item"><span class="lbl">✦ OWNER:</span><span class="val">0x9BbE3f747011fEe98DD86DF9eea9DD92FFA89Bac</span></div>
+  <div class="sb-item"><span class="lbl">✦ dApp URL:</span><a href="https://bernoullidapp.on-fleek.app" target="_blank">bernoullidapp.on-fleek.app</a></div>
+  <div class="sb-item" id="sig-row" style="display:none;width:100%">
+    <span class="lbl">✦ SIGNATURE:</span><span class="val" id="sig-out" style="font-size:.65rem;word-break:break-all"></span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ STATS -->
+<div class="stats-row">
+  <div class="stat-chip"><div class="stat-val" id="stat-total">0</div><div class="stat-lbl">TOTAL TXs</div></div>
+  <div class="stat-chip"><div class="stat-val" id="stat-mine">0</div><div class="stat-lbl">MY CALCS</div></div>
+  <div class="stat-chip"><div class="stat-val" id="stat-last">—</div><div class="stat-lbl">LAST RESULT</div></div>
+  <div class="stat-chip"><div class="stat-val" id="stat-chain">Base</div><div class="stat-lbl">NETWORK</div></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ FLUID DIAGRAM -->
+<div class="diagram">
+  <svg class="pipe" viewBox="0 0 600 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- pipe body -->
+    <path d="M10 60 L220 60 Q240 60 250 50 L310 20 Q320 10 340 10 L590 10"
+          stroke="rgba(0,200,212,.4)" stroke-width="2" stroke-dasharray="6 4"/>
+    <path d="M10 80 L220 80 Q240 80 250 90 L310 120 Q320 130 340 130 L590 130"
+          stroke="rgba(0,200,212,.4)" stroke-width="2" stroke-dasharray="6 4"/>
+    <!-- fill -->
+    <path d="M10 60 L220 60 Q240 60 250 50 L310 20 Q320 10 340 10 L590 10
+             L590 130 L340 130 Q320 130 310 120 L250 90 Q240 80 220 80 L10 80 Z"
+          fill="rgba(0,200,212,.05)"/>
+    <!-- flow arrows -->
+    <g fill="none" stroke="rgba(0,234,255,.5)" stroke-width="1.5">
+      <path d="M50 70 L100 70" /><path d="M90 65 L100 70 L90 75"/>
+      <path d="M150 70 L200 70"/><path d="M190 65 L200 70 L190 75"/>
+      <path d="M390 70 L440 70"/><path d="M430 65 L440 70 L430 75"/>
+      <path d="M490 70 L540 70"/><path d="M530 65 L540 70 L530 75"/>
+    </g>
+    <!-- labels -->
+    <text x="60" y="55"  fill="#00c8d4" font-family="JetBrains Mono" font-size="10">P₁,v₁,h₁</text>
+    <text x="430" y="45" fill="#f0c040" font-family="JetBrains Mono" font-size="10">P₂,v₂,h₂</text>
+    <!-- point markers -->
+    <circle cx="120" cy="70" r="5" fill="none" stroke="var(--teal)" stroke-width="1.5"/>
+    <circle cx="480" cy="70" r="5" fill="none" stroke="var(--gold)" stroke-width="1.5"/>
+    <!-- annotations -->
+    <text x="115" y="100" fill="rgba(0,200,212,.5)" font-family="JetBrains Mono" font-size="9">POINT 1</text>
+    <text x="465" y="100" fill="rgba(240,192,64,.5)"  font-family="JetBrains Mono" font-size="9">POINT 2</text>
+  </svg>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ TABS -->
+<div class="tabs">
+  <button class="tab active" data-tab="bernoulli">BERNOULLI</button>
+  <button class="tab" data-tab="dynamic">DYNAMIC P</button>
+  <button class="tab" data-tab="stagnation">STAGNATION</button>
+  <button class="tab" data-tab="torricelli">TORRICELLI</button>
+  <button class="tab" data-tab="continuity">CONTINUITY</button>
+  <button class="tab" data-tab="venturi">VENTURI</button>
+  <button class="tab" data-tab="history">TX HISTORY</button>
+</div>
+
+<!-- ════ PANEL: BERNOULLI ════ -->
+<div class="panel active" id="tab-bernoulli">
+  <div class="grid-2" style="gap:22px">
+
+    <!-- POINT 1 -->
+    <div class="card">
+      <div class="card-stripe"></div>
+      <div class="card-title">POINT 1 — INLET</div>
+      <div class="card-formula">Known conditions at upstream point</div>
+      <div class="field-row">
+        <div class="field"><label>P₁ — STATIC PRESSURE (Pa)</label><input type="number" id="p1" placeholder="101325" value="101325"/></div>
+        <div class="field"><label>v₁ — VELOCITY (m/s)</label><input type="number" id="v1" placeholder="2.0" value="2" step="0.1"/></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>h₁ — ELEVATION (m)</label><input type="number" id="h1" placeholder="0" value="0" step="0.1"/></div>
+        <div class="field"><label>ρ — FLUID DENSITY (kg/m³)</label><input type="number" id="rho" placeholder="1000" value="1000"/></div>
+      </div>
+    </div>
+
+    <!-- POINT 2 -->
+    <div class="card">
+      <div class="card-stripe" style="background:linear-gradient(90deg,var(--gold),var(--coral))"></div>
+      <div class="card-title">POINT 2 — OUTLET</div>
+      <div class="card-formula">Provide known values — solve for one unknown</div>
+      <div class="field-row">
+        <div class="field"><label>P₂ — PRESSURE (Pa) [leave 0 to solve]</label><input type="number" id="p2" placeholder="0" value="0"/></div>
+        <div class="field"><label>v₂ — VELOCITY (m/s) [leave 0 to solve]</label><input type="number" id="v2" placeholder="0" value="0" step="0.1"/></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>h₂ — ELEVATION (m)</label><input type="number" id="h2" placeholder="0" value="0" step="0.1"/></div>
+        <div class="field"><label>SOLVE FOR</label>
+          <select id="solve-for">
+            <option value="P2">Pressure P₂</option>
+            <option value="V2">Velocity v₂</option>
+            <option value="H2">Elevation h₂</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTION + RESULT -->
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-stripe" style="background:linear-gradient(90deg,var(--aqua),var(--teal),var(--gold))"></div>
+      <div class="card-title">CALCULATE & LOG TO BASESCAN</div>
+      <div class="card-formula">P₁ + ½ρv₁² + ρgh₁ = P₂ + ½ρv₂² + ρgh₂</div>
+      <button class="btn btn-teal" id="btn-calc-bernoulli" onclick="calcBernoulli()">
+        ▶ CALCULATE + LOG TRANSACTION
+      </button>
+      <div class="result-box" id="res-bernoulli">
+        <div class="r-label">SOLVED VALUE</div>
+        <div class="r-value" id="val-bernoulli">—<span class="r-unit" id="unit-bernoulli">Pa</span></div>
+        <div class="r-sub" id="sub-bernoulli"></div>
+        <div id="tx-bernoulli"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ════ PANEL: DYNAMIC PRESSURE ════ -->
+<div class="panel" id="tab-dynamic">
+  <div class="card">
+    <div class="card-stripe"></div>
+    <div class="card-title">DYNAMIC PRESSURE</div>
+    <div class="card-formula">q = ½ · ρ · v²</div>
+    <div class="field-row">
+      <div class="field"><label>ρ — DENSITY (kg/m³)</label><input type="number" id="dyn-rho" placeholder="1.225" value="1.225" step="0.001"/></div>
+      <div class="field"><label>v — VELOCITY (m/s)</label><input type="number" id="dyn-v"   placeholder="50" value="50"/></div>
+    </div>
+    <button class="btn btn-teal" onclick="calcDynamic()">▶ CALCULATE + LOG</button>
+    <div class="result-box" id="res-dynamic">
+      <div class="r-label">DYNAMIC PRESSURE q</div>
+      <div class="r-value" id="val-dynamic">—<span class="r-unit">Pa</span></div>
+      <div class="r-sub" id="sub-dynamic"></div>
+      <div id="tx-dynamic"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PANEL: STAGNATION PRESSURE ════ -->
+<div class="panel" id="tab-stagnation">
+  <div class="card">
+    <div class="card-stripe"></div>
+    <div class="card-title">STAGNATION PRESSURE</div>
+    <div class="card-formula">P₀ = P_static + ½ρv²</div>
+    <div class="field-row">
+      <div class="field"><label>P_static (Pa)</label><input type="number" id="stag-p"   placeholder="101325" value="101325"/></div>
+      <div class="field"><label>ρ — DENSITY (kg/m³)</label><input type="number" id="stag-rho" placeholder="1.225" value="1.225" step="0.001"/></div>
+      <div class="field"><label>v — VELOCITY (m/s)</label><input type="number" id="stag-v"   placeholder="100" value="100"/></div>
+    </div>
+    <button class="btn btn-foam" onclick="calcStagnation()">▶ CALCULATE + LOG</button>
+    <div class="result-box" id="res-stagnation">
+      <div class="r-label">STAGNATION PRESSURE P₀</div>
+      <div class="r-value" id="val-stagnation">—<span class="r-unit">Pa</span></div>
+      <div class="r-sub" id="sub-stagnation"></div>
+      <div id="tx-stagnation"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PANEL: TORRICELLI ════ -->
+<div class="panel" id="tab-torricelli">
+  <div class="card">
+    <div class="card-stripe"></div>
+    <div class="card-title">TORRICELLI'S THEOREM</div>
+    <div class="card-formula">v = √(2gh) — efflux speed from an open tank</div>
+    <p style="font-size:.82rem;color:#3a7090;margin-bottom:18px;line-height:1.6;font-family:var(--font-mn)">
+      If a fluid-filled tank has a small hole at depth h below the surface,<br/>
+      the exit velocity is v = √(2 · g · h) — derived directly from Bernoulli.
+    </p>
+    <div class="field-row">
+      <div class="field"><label>h — DEPTH / HEIGHT (m)</label><input type="number" id="torr-h" placeholder="5" value="5" step="0.1"/></div>
+    </div>
+    <button class="btn btn-gold" onclick="calcTorricelli()">▶ CALCULATE + LOG</button>
+    <div class="result-box" id="res-torricelli">
+      <div class="r-label">EXIT VELOCITY v</div>
+      <div class="r-value" id="val-torricelli">—<span class="r-unit">m/s</span></div>
+      <div class="r-sub" id="sub-torricelli"></div>
+      <div id="tx-torricelli"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PANEL: CONTINUITY ════ -->
+<div class="panel" id="tab-continuity">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-stripe"></div>
+      <div class="card-title">FLOW RATE</div>
+      <div class="card-formula">Q = A · v</div>
+      <div class="field-row">
+        <div class="field"><label>A — AREA (m²)</label><input type="number" id="cont-a" placeholder="0.05" value="0.05" step="0.001"/></div>
+        <div class="field"><label>v — VELOCITY (m/s)</label><input type="number" id="cont-v" placeholder="3" value="3"/></div>
+      </div>
+      <button class="btn btn-teal" onclick="calcFlowRate()">▶ CALCULATE + LOG</button>
+      <div class="result-box" id="res-flowrate">
+        <div class="r-label">VOLUMETRIC FLOW RATE Q</div>
+        <div class="r-value" id="val-flowrate">—<span class="r-unit">m³/s</span></div>
+        <div id="tx-flowrate"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-stripe"></div>
+      <div class="card-title">CONTINUITY v₂</div>
+      <div class="card-formula">v₂ = A₁v₁ / A₂</div>
+      <div class="field-row">
+        <div class="field"><label>A₁ (m²)</label><input type="number" id="cv-a1" placeholder="0.1" value="0.1" step="0.01"/></div>
+        <div class="field"><label>v₁ (m/s)</label><input type="number" id="cv-v1" placeholder="2"  value="2"/></div>
+        <div class="field"><label>A₂ (m²)</label><input type="number" id="cv-a2" placeholder="0.05" value="0.05" step="0.01"/></div>
+      </div>
+      <button class="btn btn-teal" onclick="calcContV2()">▶ CALCULATE + LOG</button>
+      <div class="result-box" id="res-contv2">
+        <div class="r-label">VELOCITY AT SECTION 2</div>
+        <div class="r-value" id="val-contv2">—<span class="r-unit">m/s</span></div>
+        <div id="tx-contv2"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PANEL: VENTURI ════ -->
+<div class="panel" id="tab-venturi">
+  <div class="card">
+    <div class="card-stripe"></div>
+    <div class="card-title">VENTURI EFFECT</div>
+    <div class="card-formula">v₂ = √[ 2ΔP / ρ(1 − (A₂/A₁)²) ]</div>
+    <div class="field-row">
+      <div class="field"><label>ΔP — PRESSURE DIFFERENCE (Pa)</label><input type="number" id="ven-dp"  placeholder="5000" value="5000"/></div>
+      <div class="field"><label>ρ — DENSITY (kg/m³)</label><input type="number" id="ven-rho" placeholder="1000" value="1000"/></div>
+      <div class="field"><label>A₁ — INLET AREA (m²)</label><input type="number" id="ven-a1"  placeholder="0.1"  value="0.1"  step="0.01"/></div>
+      <div class="field"><label>A₂ — THROAT AREA (m²)</label><input type="number" id="ven-a2"  placeholder="0.05" value="0.05" step="0.01"/></div>
+    </div>
+    <button class="btn btn-gold" onclick="calcVenturi()">▶ CALCULATE + LOG</button>
+    <div class="result-box" id="res-venturi">
+      <div class="r-label">THROAT VELOCITY v₂</div>
+      <div class="r-value" id="val-venturi">—<span class="r-unit">m/s</span></div>
+      <div class="r-sub" id="sub-venturi"></div>
+      <div id="tx-venturi"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PANEL: HISTORY ════ -->
+<div class="panel" id="tab-history">
+  <div class="card">
+    <div class="card-stripe"></div>
+    <div class="card-title">TRANSACTION HISTORY — BASESCAN LOGS</div>
+    <div class="card-formula">Every calculation = one on-chain transaction</div>
+    <div id="hist-empty" style="color:#2a5060;font-family:var(--font-mn);font-size:.78rem;padding:20px 0">
+      No calculations yet. Perform a calculation to log a transaction.
+    </div>
+    <div class="hist-wrap">
+      <table class="hist-table" id="hist-table" style="display:none">
+        <thead><tr>
+          <th>#</th><th>TYPE</th><th>INPUT SUMMARY</th><th>RESULT</th><th>UNIT</th><th>TIME</th><th>TX / BASESCAN</th>
+        </tr></thead>
+        <tbody id="hist-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS LOG -->
+<div id="log"><span class="log-info">〜 FlowChain initialized. Connect wallet to log calculations on Base.</span></div>
+
+</div><!-- /app -->
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════════════════════════
+const OWNER_ADDR   = "0x9BbE3f747011fEe98DD86DF9eea9DD92FFA89Bac";
+const SIGN_MSG     = "hello , this is me the owner";
+const DAPP_URL     = "https://bernoullidapp.on-fleek.app";
+const BASE_ID      = 8453;
+const BASE_HEX     = "0x2105";
+const CONTRACT_ADDR= "0x0000000000000000000000000000000000000000"; // ← REPLACE AFTER DEPLOY
+const BASESCAN     = "https://basescan.org";
+
+const ABI = [
+  "function solveP2(uint256,uint256,uint256,uint256,uint256,uint256) external returns (uint256)",
+  "function solveV2(uint256,uint256,uint256,uint256,uint256,uint256) external returns (uint256)",
+  "function solveH2(uint256,uint256,uint256,uint256,uint256,uint256) external returns (uint256)",
+  "function dynamicPressure(uint256,uint256) external returns (uint256)",
+  "function stagnationPressure(uint256,uint256,uint256) external returns (uint256)",
+  "function torricelli(uint256) external returns (uint256)",
+  "function continuityFlowRate(uint256,uint256) external returns (uint256)",
+  "function continuityV2(uint256,uint256,uint256) external returns (uint256)",
+  "function venturiVelocity(uint256,uint256,uint256,uint256) external returns (uint256)",
+  "function getTotalCalculations() external view returns (uint256)",
+  "function getUserHistory(address) external view returns (tuple(string,uint256,uint256,uint256,uint256,uint256,address)[])",
+  "function getOwnerInfo() external view returns (address,string,string)"
+];
+
+// ══════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════
+let provider, signer, contract, wallet;
+let totalTx = 0, myTx = 0;
+let history = [];
+
+// ══════════════════════════════════════════════════════════════
+// PARTICLES
+// ══════════════════════════════════════════════════════════════
+(function spawnParticles() {
+  const c = document.getElementById('particles');
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.cssText = `
+      left:${Math.random()*100}%;
+      width:${1+Math.random()*2}px;
+      height:${1+Math.random()*2}px;
+      animation-duration:${6+Math.random()*12}s;
+      animation-delay:${Math.random()*10}s;
+      opacity:${0.2+Math.random()*0.5};
+    `;
+    c.appendChild(p);
+  }
+})();
+
+// ══════════════════════════════════════════════════════════════
+// TABS
+// ══════════════════════════════════════════════════════════════
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  document.getElementById('tab-'+t.dataset.tab).classList.add('active');
+}));
+
+// ══════════════════════════════════════════════════════════════
+// WALLET
+// ══════════════════════════════════════════════════════════════
+document.getElementById('btn-connect').addEventListener('click', connectWallet);
+document.getElementById('btn-sign').addEventListener('click', signOwnership);
+document.getElementById('btn-base').addEventListener('click', switchToBase);
+
+async function connectWallet() {
+  if (!window.ethereum) { log('No wallet detected — install MetaMask.','err'); return; }
+  try {
+    provider = new ethers.BrowserProvider(window.ethereum);
+    const accounts = await provider.send('eth_requestAccounts',[]);
+    wallet = accounts[0];
+    signer = await provider.getSigner();
+    const net = await provider.getNetwork();
+    document.getElementById('wallet-status').textContent = '● '+wallet.slice(0,6)+'…'+wallet.slice(-4);
+    document.getElementById('wallet-status').classList.add('connected');
+    document.getElementById('btn-sign').disabled = false;
+    document.getElementById('btn-base').disabled = false;
+    document.getElementById('stat-chain').textContent = net.chainId == BASE_ID ? 'Base' : 'Chain '+net.chainId;
+    if (CONTRACT_ADDR !== '0x'+'0'.repeat(40))
+      contract = new ethers.Contract(CONTRACT_ADDR, ABI, signer);
+    log(`Connected: ${wallet} | Chain: ${net.chainId}`,'ok');
+  } catch(e){ log('Connection failed: '+e.message,'err'); }
+}
+
+async function signOwnership() {
+  if (!signer){ log('Connect wallet first.','err'); return; }
+  try {
+    const sig = await signer.signMessage(SIGN_MSG);
+    document.getElementById('sig-row').style.display='block';
+    document.getElementById('sig-out').textContent = sig;
+    log('Ownership message signed ✓ — signature recorded.','ok');
+  } catch(e){ log('Signing cancelled.','err'); }
+}
+
+async function switchToBase() {
+  try {
+    await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:BASE_HEX}]});
+    log('Switched to Base network ✓','ok');
+    document.getElementById('stat-chain').textContent='Base';
+  } catch(e) {
+    if (e.code===4902) {
+      try {
+        await window.ethereum.request({
+          method:'wallet_addEthereumChain',
+          params:[{chainId:BASE_HEX,chainName:'Base',
+            nativeCurrency:{name:'ETH',symbol:'ETH',decimals:18},
+            rpcUrls:['https://mainnet.base.org'],
+            blockExplorerUrls:['https://basescan.org']}]
+        });
+      } catch(e2){ log('Failed to add Base network.','err'); }
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════════
+const G = 9.81;
+const getNum = id => parseFloat(document.getElementById(id).value)||0;
+
+function showResult(boxId, valId, subId, txId, value, unit, sub, txHash) {
+  const box = document.getElementById(boxId);
+  box.classList.add('show');
+  document.getElementById(valId).innerHTML = `${value}<span class="r-unit"> ${unit}</span>`;
+  if (subId && sub) document.getElementById(subId).textContent = sub;
+  if (txId && txHash) {
+    document.getElementById(txId).innerHTML =
+      `<a class="tx-link" href="${BASESCAN}/tx/${txHash}" target="_blank">
+        🔗 VIEW ON BASESCAN → ${txHash.slice(0,12)}…${txHash.slice(-6)}
+      </a>`;
+  }
+  document.getElementById('stat-last').textContent = value;
+}
+
+function addHistory(type, inputs, result, unit, txHash) {
+  totalTx++; myTx++;
+  document.getElementById('stat-total').textContent = totalTx;
+  document.getElementById('stat-mine').textContent  = myTx;
+  const now = new Date().toLocaleTimeString();
+  history.unshift({type,inputs,result,unit,now,txHash});
+  renderHistory();
+}
+
+function renderHistory() {
+  const tbody = document.getElementById('hist-body');
+  const table = document.getElementById('hist-table');
+  document.getElementById('hist-empty').style.display = history.length?'none':'block';
+  table.style.display = history.length?'table':'none';
+  tbody.innerHTML = history.map((r,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${r.type}</td>
+      <td style="font-size:.65rem">${r.inputs}</td>
+      <td><b style="color:var(--teal)">${r.result}</b></td>
+      <td>${r.unit}</td>
+      <td>${r.now}</td>
+      <td class="tx-cell">${r.txHash
+        ? `<a href="${BASESCAN}/tx/${r.txHash}" target="_blank">🔗 ${r.txHash.slice(0,10)}…</a>`
+        : '<span style="color:#1a4050">local</span>'
+      }</td>
+    </tr>`).join('');
+}
+
+async function sendTx(fn) {
+  if (!contract) return null;
+  try {
+    log('Sending transaction to Base…','info');
+    const tx = await fn();
+    const receipt = await tx.wait();
+    log(`TX confirmed: ${receipt.hash}`,'tx');
+    return receipt.hash;
+  } catch(e) {
+    log('Contract TX skipped (not deployed): '+e.message.slice(0,80),'err');
+    return null;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// BERNOULLI — FULL EQUATION
+// ══════════════════════════════════════════════════════════════
+async function calcBernoulli() {
+  const P1=getNum('p1'), V1=getNum('v1'), H1=getNum('h1');
+  const P2=getNum('p2'), V2=getNum('v2'), H2=getNum('h2');
+  const rho=getNum('rho'), solvFor=document.getElementById('solve-for').value;
+  if(!rho||!P1){ log('Density and P₁ are required.','err'); return; }
+
+  let result, unit, sub, txHash=null;
+
+  if (solvFor === 'P2') {
+    result = P1 + 0.5*rho*(V1*V1 - V2*V2) + rho*G*(H1 - H2);
+    unit = 'Pa';
+    sub = `Bernoulli constant = ${(P1+0.5*rho*V1*V1+rho*G*H1).toFixed(3)} Pa`;
+    txHash = await sendTx(()=>contract.solveP2(
+      BigInt(Math.round(P1*1000)),BigInt(Math.round(rho*1000)),
+      BigInt(Math.round(V1*1000)),BigInt(Math.round(V2*1000)),
+      BigInt(Math.round(H1*1000)),BigInt(Math.round(H2*1000))));
+  } else if (solvFor === 'V2') {
+    const inner = V1*V1 + 2*(P1-P2)/rho + 2*G*(H1-H2);
+    result = inner >= 0 ? Math.sqrt(inner) : NaN;
+    unit = 'm/s';
+    sub = inner < 0 ? '⚠ Imaginary result — check inputs' : `Flow kinetic energy: ${(0.5*rho*result*result).toFixed(3)} J/m³`;
+    txHash = await sendTx(()=>contract.solveV2(
+      BigInt(Math.round(P1*1000)),BigInt(Math.round(P2*1000)),BigInt(Math.round(rho*1000)),
+      BigInt(Math.round(V1*1000)),BigInt(Math.round(H1*1000)),BigInt(Math.round(H2*1000))));
+  } else {
+    result = H1 + (P1-P2)/(rho*G) + (V1*V1-V2*V2)/(2*G);
+    unit = 'm';
+    sub = `Pressure head difference: ${((P1-P2)/(rho*G)).toFixed(3)} m`;
+    txHash = await sendTx(()=>contract.solveH2(
+      BigInt(Math.round(P1*1000)),BigInt(Math.round(P2*1000)),BigInt(Math.round(rho*1000)),
+      BigInt(Math.round(V1*1000)),BigInt(Math.round(V2*1000)),BigInt(Math.round(H1*1000))));
+  }
+
+  if (isNaN(result)){ log('Result is undefined — adjust inputs.','err'); return; }
+  const display = result.toFixed(4);
+  showResult('res-bernoulli','val-bernoulli','sub-bernoulli','tx-bernoulli',display,unit,sub,txHash);
+  addHistory('Bernoulli ('+solvFor+')',`P₁=${P1} v₁=${V1} h₁=${H1} ρ=${rho}`,display,unit,txHash);
+  log(`Bernoulli solved for ${solvFor} = ${display} ${unit}`,'ok');
+}
+
+// ══════════════════════════════════════════════════════════════
+// DYNAMIC PRESSURE
+// ══════════════════════════════════════════════════════════════
+async function calcDynamic() {
+  const rho=getNum('dyn-rho'), v=getNum('dyn-v');
+  if(!rho||!v){ log('Enter ρ and v.','err'); return; }
+  const q = 0.5*rho*v*v;
+  const txHash = await sendTx(()=>contract.dynamicPressure(
+    BigInt(Math.round(rho*1000)),BigInt(Math.round(v*1000))));
+  showResult('res-dynamic','val-dynamic','sub-dynamic','tx-dynamic',
+    q.toFixed(4),'Pa',`Air speed indicator: ${(v*3.6).toFixed(2)} km/h`,txHash);
+  addHistory('Dynamic Pressure',`ρ=${rho} kg/m³, v=${v} m/s`,q.toFixed(4),'Pa',txHash);
+  log(`q = ½ × ${rho} × ${v}² = ${q.toFixed(4)} Pa`,'ok');
+}
+
+// ══════════════════════════════════════════════════════════════
+// STAGNATION PRESSURE
+// ══════════════════════════════════════════════════════════════
+async function calcStagnation() {
+  const Ps=getNum('stag-p'), rho=getNum('stag-rho'), v=getNum('stag-v');
+  if(!rho){ log('Enter density.','err'); return; }
+  const P0 = Ps + 0.5*rho*v*v;
+  const txHash = await sendTx(()=>contract.stagnationPressure(
+    BigInt(Math.round(Ps*1000)),BigInt(Math.round(rho*1000)),BigInt(Math.round(v*1000))));
+  showResult('res-stagnation','val-stagnation','sub-stagnation','tx-stagnation',
+    P0.toFixed(4),'Pa',`Dynamic q = ${(0.5*rho*v*v).toFixed(4)} Pa | Pitot reading`,txHash);
+  addHistory('Stagnation Pressure',`P=${Ps} Pa, ρ=${rho}, v=${v}`,P0.toFixed(4),'Pa',txHash);
+  log(`P₀ = ${Ps} + ½×${rho}×${v}² = ${P0.toFixed(4)} Pa`,'ok');
+}
+
+// ══════════════════════════════════════════════════════════════
+// TORRICELLI
+// ══════════════════════════════════════════════════════════════
+async function calcTorricelli() {
+  const h=getNum('torr-h');
+  if(!h){ log('Enter height h.','err'); return; }
+  const v = Math.sqrt(2*G*h);
+  const txHash = await sendTx(()=>contract.torricelli(BigInt(Math.round(h*1000))));
+  showResult('res-torricelli','val-torricelli','sub-torricelli','tx-torricelli',
+    v.toFixed(4),'m/s',`Time to empty tall tank ∝ 1/v | Kinetic energy = ${(0.5*v*v).toFixed(4)} J/kg`,txHash);
+  addHistory("Torricelli",`h=${h} m`,v.toFixed(4),'m/s',txHash);
+  log(`v = √(2 × 9.81 × ${h}) = ${v.toFixed(4)} m/s`,'ok');
+}
+
+// ══════════════════════════════════════════════════════════════
+// CONTINUITY
+// ══════════════════════════════════════════════════════════════
+async function calcFlowRate() {
+  const a=getNum('cont-a'), v=getNum('cont-v');
+  if(!a||!v){ log('Enter A and v.','err'); return; }
+  const Q = a*v;
+  const txHash = await sendTx(()=>contract.continuityFlowRate(
+    BigInt(Math.round(a*1e6)),BigInt(Math.round(v*1000))));
+  showResult('res-flowrate','val-flowrate',null,'tx-flowrate',Q.toFixed(6),'m³/s','',txHash);
+  addHistory('Flow Rate Q',`A=${a} m², v=${v} m/s`,Q.toFixed(6),'m³/s',txHash);
+  log(`Q = ${a} × ${v} = ${Q.toFixed(6)} m³/s`,'ok');
+}
+
+async function calcContV2() {
+  const a1=getNum('cv-a1'), v1=getNum('cv-v1'), a2=getNum('cv-a2');
+  if(!a1||!v1||!a2){ log('Enter A₁, v₁, A₂.','err'); return; }
+  const v2 = (a1*v1)/a2;
+  const txHash = await sendTx(()=>contract.continuityV2(
+    BigInt(Math.round(a1*1e6)),BigInt(Math.round(v1*1000)),BigInt(Math.round(a2*1e6))));
+  showResult('res-contv2','val-contv2',null,'tx-contv2',v2.toFixed(4),'m/s','',txHash);
+  addHistory('Continuity v₂',`A₁=${a1}, v₁=${v1}, A₂=${a2}`,v2.toFixed(4),'m/s',txHash);
+  log(`v₂ = (${a1}×${v1})/${a2} = ${v2.toFixed(4)} m/s`,'ok');
+}
+
+// ══════════════════════════════════════════════════════════════
+// VENTURI
+// ══════════════════════════════════════════════════════════════
+async function calcVenturi() {
+  const dP=getNum('ven-dp'), rho=getNum('ven-rho');
+  const a1=getNum('ven-a1'), a2=getNum('ven-a2');
+  if(!rho||!a1||!a2){ log('Enter all Venturi fields.','err'); return; }
+  if(a1<=a2){ log('A₁ must be larger than A₂ for a venturi tube.','err'); return; }
+  const ratio = a2/a1;
+  const denom = 1 - ratio*ratio;
+  const v2 = Math.sqrt((2*dP)/(rho*denom));
+  const txHash = await sendTx(()=>contract.venturiVelocity(
+    BigInt(Math.round(dP*1000)),BigInt(Math.round(rho*1000)),
+    BigInt(Math.round(a1*1e6)),BigInt(Math.round(a2*1e6))));
+  showResult('res-venturi','val-venturi','sub-venturi','tx-venturi',
+    v2.toFixed(4),'m/s',`Area ratio A₂/A₁ = ${ratio.toFixed(4)} | ΔP = ${dP} Pa`,txHash);
+  addHistory('Venturi v₂',`ΔP=${dP} Pa, ρ=${rho}, A₁=${a1}, A₂=${a2}`,v2.toFixed(4),'m/s',txHash);
+  log(`Venturi v₂ = √(2×${dP}/(${rho}×(1−${ratio.toFixed(4)}²))) = ${v2.toFixed(4)} m/s`,'ok');
+}
+
+// ══════════════════════════════════════════════════════════════
+// LOG
+// ══════════════════════════════════════════════════════════════
+function log(msg,type='info') {
+  const el=document.getElementById('log');
+  const sp=document.createElement('span');
+  sp.className='log-'+type;
+  sp.textContent=`[${new Date().toLocaleTimeString()}] ${msg}`;
+  el.appendChild(document.createElement('br'));
+  el.appendChild(sp);
+  el.scrollTop=el.scrollHeight;
+}
+</script>
+</body>
+</html>
